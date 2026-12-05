@@ -1,0 +1,1 @@
+* fix break notifications out of sync after pause and resume in repeat mode (#32)

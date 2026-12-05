@@ -768,7 +768,7 @@ class BDTScaffoldState extends State<BDTScaffold> with SingleTickerProviderState
 
   _startTimer({required bool initAnimation}) {
     _startSpinner(initAnimation);
-
+    bool tick = false;
     _runTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
       if (_isCurrentRunOver()) {
         if (willBeRepeating(_runMode, _repetition)) {
@@ -786,8 +786,9 @@ class BDTScaffoldState extends State<BDTScaffold> with SingleTickerProviderState
         }
       }
       else if (_isPaused()) {
+        tick = !tick;
         // if paused, it should extend the _startedAt and _time, so _duration keeps the same
-        _adjustTimeAccordingToPaused();
+        _adjustTimeAccordingToPaused(tick); // to not write every 500ms, but 1s
       }
       if (mounted) {
         _updateRunning();
@@ -796,11 +797,13 @@ class BDTScaffoldState extends State<BDTScaffold> with SingleTickerProviderState
     });
   }
 
-  void _adjustTimeAccordingToPaused() {
-    final breakDuration = DateTime.now().subtract(_pausedAfterStart!);
-    debugPrint('breakDuration=$breakDuration');
-    _startedAt = breakDuration;
-    _time = breakDuration.add(_duration);
+  void _adjustTimeAccordingToPaused(bool saveState) {
+    if (_pausedAfterStart != null) {
+      final pausedSince = DateTime.now().subtract(_pausedAfterStart!);
+      _startedAt = pausedSince;
+      _time = pausedSince.add(_duration);
+      if (saveState) setStartedAt(_preferenceService, _startedAt);
+    }
   }
 
   void _updateRunning() {
@@ -1871,11 +1874,15 @@ class BDTScaffoldState extends State<BDTScaffold> with SingleTickerProviderState
                 shape: const CircleBorder(),
               ),
               onPressed: () {
-                final alreadyFired = _selectedSortedSlices().takeWhile((e) => e <= _passedIndex);
+                final selectedSortedSlices = _selectedSortedSlices();
+                final alreadyFired = selectedSortedSlices.takeWhile((e) => e <= _passedIndex);
                 debugPrint('_passedIndex=$_passedIndex alreadyFired=$alreadyFired ' + alreadyFired.length.toString());
+
+                _adjustTimeAccordingToPaused(true);
+
                 scheduleSliceNotifications(
-                  _selectedSortedSlices().toList().toSet(),
-                  _selectedSortedSlices().length,
+                  selectedSortedSlices.toList().toSet(),
+                  selectedSortedSlices.length,
                   _direction,
                   _startedAt!,
                   _duration,
@@ -1884,11 +1891,9 @@ class BDTScaffoldState extends State<BDTScaffold> with SingleTickerProviderState
                   offset: alreadyFired.length
                 );
                 setState(() {
-                  if (_isPaused()) {
-                    _pausedAfterStart = null;
-                    _persistState();
-                    _circleAnimationController.repeat();
-                  }
+                  _pausedAfterStart = null;
+                  _persistState();
+                  _circleAnimationController.repeat();
                 });
               },
               child: Icon(MdiIcons.play, color: ColorService().getCurrentScheme().accent)),
@@ -2817,7 +2822,7 @@ class BDTScaffoldState extends State<BDTScaffold> with SingleTickerProviderState
     }
 
     if (_isPaused()) {
-      _adjustTimeAccordingToPaused();
+      _adjustTimeAccordingToPaused(true);
     }
   }
 
